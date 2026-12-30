@@ -35,7 +35,7 @@ class TUnavailableCompressor implements ICompressor
 		throw new \LogicException('An unavailable codec does not compress.');
 	}
 
-	public static function decompress(string $data): string
+	public static function decompress(string $data, int $maxLength = 0): string
 	{
 		throw new \LogicException('An unavailable codec does not decompress.');
 	}

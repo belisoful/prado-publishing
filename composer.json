@@ -19,7 +19,7 @@
     },
     "require": {
         "php": ">=8.2",
-        "belisoful/prado-image": "^0.1.0",
+        "belisoful/prado-image": "^0.2.0",
         "pradosoft/prado": "^4.4@dev"
     },
     "require-dev": {

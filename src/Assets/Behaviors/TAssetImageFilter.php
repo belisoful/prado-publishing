@@ -942,13 +942,13 @@ class TAssetImageFilter extends TAssetImagerBase
 	{
 		switch ($type) {
 			case IMAGETYPE_JPEG:
-				return TImageGraphics::encode($image, IImageGraphicsLibrary::FormatJpeg, $this->getImageQuality());
+				return static::encodeInFormat($image, IImageGraphicsLibrary::FormatJpeg, $this->getImageQuality());
 			case IMAGETYPE_WEBP:
-				return TImageGraphics::encode($image, IImageGraphicsLibrary::FormatWebP, $this->getImageQuality());
+				return static::encodeInFormat($image, IImageGraphicsLibrary::FormatWebP, $this->getImageQuality());
 			case IMAGETYPE_PNG:
 				// The library takes a quality, where PNG has a compression level [0..9].
 				$png = $this->getPngQuality();
-				return TImageGraphics::encode($image, IImageGraphicsLibrary::FormatPng, $png < 0 ? 75 : (int) round(100 - min(9, $png) * 11.2));
+				return static::encodeInFormat($image, IImageGraphicsLibrary::FormatPng, $png < 0 ? 75 : (int) round(100 - min(9, $png) * 11.2));
 			case IMAGETYPE_GIF:
 				return TGIF::fromImage($image)->toBinary();
 			case IMAGETYPE_TIFF_II:

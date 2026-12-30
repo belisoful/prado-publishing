@@ -190,6 +190,10 @@ rejects an image whose declared size is larger before it is decoded, so a small 
 expand into gigabytes of memory. A filter's `MaximumOutputPixels` (the same default) rejects a
 `Resize`, `Image`, or `Text` configuration that would make a larger image. `0` turns either
 limit off.
+prado-image refuses a file longer than its file ceiling, a quarter of its memory budget (14 MiB
+under PHP's stock 128M `memory_limit`; `TImageFile::setMaxFileSize()` or `setMemoryBudget()`
+raises it). Such an image cannot have its metadata read, so when metadata is removed its publish
+throws `metadata_write_failed` rather than publish the metadata.
 
 ### Graphics libraries
 
@@ -304,7 +308,7 @@ messages still carry their key, so registration affects readability, not behavio
 
 - PHP 8.2+
 - `pradosoft/prado` 4.4 (`^4.4@dev` until 4.4.0 is released)
-- `belisoful/prado-image`
+- `belisoful/prado-image` 0.2 (`^0.2.0`)
 - `ext-gd` for images, and `ext-imagick` for the formats and filters GD cannot do; `ext-dom` for
   XMP; `ext-zlib` for gzip and deflate; `ext-brotli` or `ext-zstd` for those codings, or the
   command-backed codecs of `belisoful/prado-compression`

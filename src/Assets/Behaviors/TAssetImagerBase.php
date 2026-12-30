@@ -704,6 +704,32 @@ abstract class TAssetImagerBase extends TBehavior implements IBaseImager, IAsset
 		return $converted;
 	}
 	/**
+	 * Encodes an image with its graphics library ({@see TImageGraphics::encode}) in a format.
+	 * An ImageMagick image keeps the format it was decoded from as its wand format, which
+	 * ImageMagick writes in place of the image format the library sets (prado-image 0.2.0),
+	 * so a clone with the wand format set is encoded.
+	 * @param \GdImage|\Imagick $image the image to encode.
+	 * @param string $format the {@see IImageGraphicsLibrary} format.
+	 * @param int $quality the quality, 0 to 100.
+	 * @return false|string the encoded image, or false when the format cannot be encoded.
+	 */
+	public static function encodeInFormat($image, string $format, int $quality): false|string
+	{
+		if (!$image instanceof \Imagick) {
+			return TImageGraphics::encode($image, $format, $quality);
+		}
+		$encoded = clone $image;
+		try {
+			$encoded->setFormat($format);
+			return TImageGraphics::encode($encoded, $format, $quality);
+		} catch (\ImagickException $e) {
+			return false;
+		} finally {
+			$encoded->clear();
+		}
+	}
+
+	/**
 	 * Encodes an image in the interchange format of {@see convertImage}: a PNG, the format
 	 * both graphics libraries read that keeps the alpha channel. A subclass overrides this
 	 * to interchange images in another format.
@@ -712,7 +738,7 @@ abstract class TAssetImagerBase extends TBehavior implements IBaseImager, IAsset
 	 */
 	protected static function encodePortableImage($image): false|string
 	{
-		return TImageGraphics::encode($image, IImageGraphicsLibrary::FormatPng, 100);
+		return static::encodeInFormat($image, IImageGraphicsLibrary::FormatPng, 100);
 	}
 
 

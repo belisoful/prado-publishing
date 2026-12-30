@@ -12,6 +12,7 @@ namespace Prado\Web\Tests\Assets\Behaviors;
 
 use Prado\Exceptions\TConfigurationException;
 use Prado\Exceptions\TInvalidDataValueException;
+use Prado\Exceptions\TIOException;
 use Prado\IO\Image\Meta\TEXIF;
 use Prado\IO\Image\Meta\TIPTC;
 use Prado\IO\Image\Meta\TIPTCTags;
@@ -532,6 +533,31 @@ class TAssetImagerTest extends PublishingTestCase
 		self::assertStringNotContainsString('Trailer Artist', $bytes, 'The secondary image after the EOI is removed without re-encoding.');
 		self::assertStringNotContainsString('Secret Street', $bytes);
 		self::assertSame(TImageFile::fromFile($source)->getHeight(), getimagesize($published)[1]);
+	}
+
+	public function testASourcePastTheFileCeilingIsNotPublishedWithItsMetadata(): void
+	{
+		$this->attachImager(TAssetImageFilter::class, '<metadata MetaDataPreserve="Color" />');
+		$jpeg = TJPEG::fromImage(static::createImage(), 95);
+		$exif = new TEXIF();
+		$exif->setValueByName('Artist', 'Ann Author');
+		$exif->setLatitude(10.25);
+		$jpeg->setEXIF($exif);
+		$source = $this->writeSource('located.jpg', $jpeg->toBinary());
+		$manager = $this->newManager();
+		TImageFile::setMaxFileSize(64);
+		try {
+			$manager->publish($source);
+			self::fail('A source whose metadata cannot be read is not published.');
+		} catch (TIOException $e) {
+			self::assertSame('metadata_write_failed', $e->getErrorCode());
+		} finally {
+			TImageFile::setMaxFileSize(null);
+		}
+		$published = glob($this->assetDir . '/*/located.jpg');
+		foreach ($published as $file) {
+			self::assertStringNotContainsString('Ann Author', (string) file_get_contents($file));
+		}
 	}
 
 	public function testPreserveNoneRemovesTheDataAfterTheJpegEnd(): void

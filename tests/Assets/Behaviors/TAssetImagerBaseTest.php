@@ -14,6 +14,7 @@ use Prado\Caching\TFileCacheDependency;
 use Prado\Exceptions\TConfigurationException;
 use Prado\Exceptions\TInvalidDataValueException;
 use Prado\Exceptions\TIOException;
+use Prado\IO\Image\IImageGraphicsLibrary;
 use Prado\IO\Image\Meta\TEXIF;
 use Prado\IO\Image\Meta\TIPTC;
 use Prado\IO\Image\Meta\TXMP;
@@ -21,6 +22,7 @@ use Prado\IO\Image\TImageFile;
 use Prado\IO\Image\TImageGraphics;
 use Prado\IO\Image\TImageGraphicsMode;
 use Prado\IO\Image\TJPEG;
+use Prado\IO\Image\TPNG;
 use Prado\IO\Image\TTIFF;
 use Prado\Prado;
 use Prado\TApplication;
@@ -855,6 +857,25 @@ class TAssetImagerBaseTest extends PublishingTestCase
 		self::assertSame([4, 4], [imagesx($back), imagesy($back)]);
 		self::assertSame(0x00FF00, imagecolorat($back, 0, 0) & 0xFFFFFF);
 		self::assertSame(127, (imagecolorat($back, 3, 0) >> 24) & 0x7F, 'The transparent pixels are still transparent.');
+	}
+
+	public function testEncodeInFormatWritesTheFormatAskedFor(): void
+	{
+		if (!TImageGraphics::hasImagick()) {
+			self::markTestSkipped('Imagick is not installed.');
+		}
+		// An image decoded by ImageMagick keeps the format it was read in as its wand format.
+		$fromPng = TImageGraphics::decode((string) TPNG::fromImage(static::createImage(20, 10)), TImageGraphicsMode::Imagick);
+		$fromJpeg = TImageGraphics::decode((string) TJPEG::fromImage(static::createImage(20, 10), 90), TImageGraphicsMode::Imagick);
+
+		foreach ([[$fromPng, IImageGraphicsLibrary::FormatJpeg, IMAGETYPE_JPEG], [$fromPng, IImageGraphicsLibrary::FormatWebP, IMAGETYPE_WEBP], [$fromJpeg, IImageGraphicsLibrary::FormatPng, IMAGETYPE_PNG]] as [$image, $format, $type]) {
+			$bytes = TAssetImagerBase::encodeInFormat($image, $format, 80);
+			self::assertIsString($bytes);
+			self::assertSame([20, 10, $type], array_slice(getimagesizefromstring($bytes), 0, 3), "The image is written as $format.");
+		}
+		self::assertSame('JPEG', $fromJpeg->getImageFormat(), 'The image itself is unchanged.');
+		$gd = TAssetImagerBase::encodeInFormat(static::createImage(20, 10), IImageGraphicsLibrary::FormatPng, 80);
+		self::assertSame(IMAGETYPE_PNG, getimagesizefromstring($gd)[2], 'A GD image is encoded as it is.');
 	}
 
 	public function testConvertImageWithoutAnInterchangeFormat(): void

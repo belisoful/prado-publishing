@@ -31,7 +31,7 @@ class TReverseCompressor implements ICompressor
 		return strrev($data);
 	}
 
-	public static function decompress(string $data): string
+	public static function decompress(string $data, int $maxLength = 0): string
 	{
 		return strrev($data);
 	}

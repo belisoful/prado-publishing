@@ -12,6 +12,7 @@ namespace Prado\Web\Assets\Behaviors;
 
 use Prado\Exceptions\TInvalidDataValueException;
 use Prado\Exceptions\TIOException;
+use Prado\IO\Image\IImageGraphicsLibrary;
 use Prado\IO\Image\Meta\TEXIF;
 use Prado\IO\Image\Meta\TEXIFTags;
 use Prado\IO\Image\Meta\TIPTC;
@@ -119,6 +120,9 @@ class TAssetImageMetaData extends TComponent
 
 	/** @var null|false|TImageFile the source container, false when prado-image cannot read it. */
 	private $_imageFile;
+
+	/** @var ?\Exception why prado-image could not read a source in a format it reads. */
+	private ?\Exception $_imageFileError = null;
 
 	/** @var array<string, mixed> the carriers read from the source, keyed by carrier name. */
 	private array $_carriers = [];
@@ -474,6 +478,7 @@ class TAssetImageMetaData extends TComponent
 		$this->_filePath = $filePath === null ? null : TPropertyValue::ensureString($filePath);
 		$this->_info = null;
 		$this->_imageFile = null;
+		$this->_imageFileError = null;
 		$this->_carriers = [];
 		$this->_changed = false;
 	}
@@ -511,10 +516,38 @@ class TAssetImageMetaData extends TComponent
 					$this->_imageFile = TImageFile::fromFile($this->_filePath);
 				} catch (\Exception $e) {
 					$this->_imageFile = false;
+					if (static::isReadFormat((string) @file_get_contents($this->_filePath, false, null, 0, 64))) {
+						$this->_imageFileError = $e;
+					}
 				}
 			}
 		}
 		return $this->_imageFile ?: null;
+	}
+
+	/**
+	 * The error that kept prado-image from reading the source in a format it reads: a file
+	 * past {@see TImageFile::getMaxFileSize the file ceiling} or the part ceiling, or one that
+	 * does not parse. Its metadata cannot be read, so it cannot be removed either.
+	 * @return ?\Exception the error, or null when the source was read or is in a format
+	 *   prado-image does not read.
+	 */
+	public function getImageFileError(): ?\Exception
+	{
+		$this->getImageFile();
+		return $this->_imageFileError;
+	}
+
+	/**
+	 * @param string $head the leading bytes of a file.
+	 * @return bool whether the file is in a format a {@see TImageFile} container reads.
+	 */
+	protected static function isReadFormat(string $head): bool
+	{
+		return TImageFile::JpegClass::isJPEG($head) || TImageFile::PngClass::isPNG($head)
+			|| TImageFile::GifClass::isGIF($head) || TImageFile::WebPClass::isWebP($head)
+			|| TImageFile::AviClass::isAVI($head) || TImageFile::JxlClass::isJXL($head)
+			|| TImageFile::BmffClass::isBMFF($head) || TImageFile::TiffClass::isTIFF($head);
 	}
 
 	/**
@@ -686,10 +719,15 @@ class TAssetImageMetaData extends TComponent
 	 *   change: a carrier was edited, a carrier is dropped, privacy is scrubbed, the IPTC
 	 *   character set is rewritten, or metadata is removed from a source that has data
 	 *   after its end marker, a JPEG MPF index, or, for "None", a comment or text chunk.
+	 *   A source that prado-image failed to read ({@see getImageFileError}) needs a write
+	 *   when metadata is removed, which then throws rather than publish its metadata.
 	 */
 	public function getNeedsWrite(): bool
 	{
 		if ($this->_changed || $this->_scrub !== 0) {
+			return true;
+		}
+		if ($this->getRemovesMetaData() && $this->getImageFileError() !== null) {
 			return true;
 		}
 		foreach ([TAssetImageMetaDataMode::EXIF => 'EXIF', TAssetImageMetaDataMode::XMP => 'XMP', TAssetImageMetaDataMode::IPTC => 'IPTC', TAssetImageMetaDataMode::Color => 'ICC'] as $mode => $carrier) {
@@ -1298,7 +1336,7 @@ class TAssetImageMetaData extends TComponent
 		if ($image && ($hadThumbnail || $this->getExifThumbnail())) {
 			[$tw, $th] = static::parseSize($this->getExifThumbnailSize(), 'metadata_bad_exif_thumbnail_size');
 			$thumbnail = $this->createThumbnail($image, $tw, $th, $this->getExifThumbnailCropFill());
-			$exif->setThumbnail(TImageGraphics::encodeJpeg($thumbnail, $this->getExifThumbnailJpegQuality()));
+			$exif->setThumbnail((string) TAssetImagerBase::encodeInFormat($thumbnail, IImageGraphicsLibrary::FormatJpeg, $this->getExifThumbnailJpegQuality()));
 		}
 	}
 

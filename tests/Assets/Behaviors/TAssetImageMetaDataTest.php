@@ -750,6 +750,27 @@ class TAssetImageMetaDataTest extends PublishingTestCase
 		$this->newMetaData($source, ['MetaDataPreserve' => 'XMP'])->writeMetaData($text);
 	}
 
+	public function testASourcePastTheFileCeilingNeedsAWriteThatThrows(): void
+	{
+		$source = $this->writeMetaJpeg();
+		$bmp = $this->writeImage('plain.bmp');
+		TImageFile::setMaxFileSize(64);
+		try {
+			$kept = $this->newMetaData($source);
+			self::assertInstanceOf(TIOException::class, $kept->getImageFileError(), 'The source is past the file ceiling.');
+			self::assertNull($kept->getEXIF());
+			self::assertFalse($kept->getNeedsWrite(), 'Metadata that is kept needs no write.');
+			self::assertNull($this->newMetaData($bmp, ['MetaDataPreserve' => 'None'])->getImageFileError(), 'A format prado-image does not read is no error.');
+
+			$dropped = $this->newMetaData($source, ['MetaDataPreserve' => 'Color']);
+			self::assertTrue($dropped->getNeedsWrite(), 'Metadata that cannot be read cannot be dropped unseen.');
+			$this->expectException(TIOException::class);
+			$dropped->writeMetaData($this->writeSource('published.jpg', (string) file_get_contents($source)));
+		} finally {
+			TImageFile::setMaxFileSize(null);
+		}
+	}
+
 	public function testScrubAuthorRemovesTheFaceRegions(): void
 	{
 		$packet = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
