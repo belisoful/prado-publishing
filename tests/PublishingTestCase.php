@@ -51,6 +51,9 @@ abstract class PublishingTestCase extends TestCase
 	/** @var array<array{0:string, 1:string}> class behaviors to detach, as [name, class]. */
 	private array $_classBehaviors = [];
 
+	/** @var array<string, true> the temporary directories not removed yet, as keys. */
+	private static array $_tempDirs = [];
+
 	protected function setUp(): void
 	{
 		$_SERVER['HTTP_HOST'] = 'localhost';
@@ -64,12 +67,11 @@ abstract class PublishingTestCase extends TestCase
 		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 
 		static::application();
-		$this->tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'prado-publishing-' . getmypid() . '-' . bin2hex(random_bytes(4));
+		$this->tempDir = self::newTempDir();
 		$this->assetDir = $this->tempDir . DIRECTORY_SEPARATOR . 'assets';
 		$this->srcDir = $this->tempDir . DIRECTORY_SEPARATOR . 'src';
 		mkdir($this->assetDir, 0o777, true);
 		mkdir($this->srcDir, 0o777, true);
-		$this->tempDir = realpath($this->tempDir);
 		$this->assetDir = realpath($this->assetDir);
 		$this->srcDir = realpath($this->srcDir);
 		Prado::setPathOfAlias(static::ASSETS_ALIAS, $this->assetDir);
@@ -86,6 +88,32 @@ abstract class PublishingTestCase extends TestCase
 		}
 		$this->_classBehaviors = [];
 		static::removeTree($this->tempDir);
+		unset(self::$_tempDirs[$this->tempDir]);
+	}
+
+	/**
+	 * Creates the temporary directory of a test, which {@see tearDown} removes.
+	 * @return string the real path of the new directory.
+	 */
+	private static function newTempDir(): string
+	{
+		$dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'prado-publishing-' . getmypid() . '-' . bin2hex(random_bytes(4));
+		mkdir($dir, 0o777, true);
+		$dir = realpath($dir);
+		self::$_tempDirs[$dir] = true;
+		return $dir;
+	}
+
+	/**
+	 * Removes the temporary directory of a test that ended the process, by a fatal error or
+	 * exit, and so had no tear down. The bootstrap registers it as a shutdown function.
+	 */
+	public static function removeTempDirs(): void
+	{
+		foreach (array_keys(self::$_tempDirs) as $dir) {
+			self::removeTree($dir);
+		}
+		self::$_tempDirs = [];
 	}
 
 	/**

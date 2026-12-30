@@ -15,6 +15,9 @@
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+// Registered before Prado is loaded: its fatal error handler exits, and no later function would run.
+register_shutdown_function(static fn () => \Prado\Web\Tests\PublishingTestCase::removeTempDirs());
+
 $pradoDir = dirname((new ReflectionClass(\Prado\Prado::class))->getFileName(), 2);
 $coreTests = $pradoDir . '/tests/unit';
 
@@ -29,3 +32,12 @@ foreach (['/PradoUnit.php', '/Harness/IO/TarTestHelper.php', '/Web/TAssetManager
 }
 
 unset($pradoDir, $coreTests, $coreFile);
+
+// An interrupted run exits, rather than being killed, so that the shutdown functions run.
+if (function_exists('pcntl_async_signals')) {
+	pcntl_async_signals(true);
+	foreach ([SIGINT => 130, SIGTERM => 143] as $signal => $status) {
+		pcntl_signal($signal, static fn () => exit($status));
+	}
+	unset($signal, $status);
+}
