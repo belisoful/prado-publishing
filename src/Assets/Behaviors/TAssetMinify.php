@@ -52,7 +52,7 @@ use Prado\Web\Javascripts\TStyleSheetHelper;
  * ```
  *
  * @author Brad Anderson <belisoful@icloud.com>
- * @since 0.1.0
+ * @since 0.2.0
  */
 class TAssetMinify extends TBehavior implements IAssetMatching, IAssetFinalizer
 {

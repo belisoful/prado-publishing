@@ -12,7 +12,6 @@ namespace Prado\Web\Assets\Behaviors;
 
 use Prado\Exceptions\TInvalidDataValueException;
 use Prado\Exceptions\TIOException;
-use Prado\IO\Image\IImageGraphicsLibrary;
 use Prado\IO\Image\Meta\TEXIF;
 use Prado\IO\Image\Meta\TEXIFTags;
 use Prado\IO\Image\Meta\TIPTC;
@@ -1336,7 +1335,7 @@ class TAssetImageMetaData extends TComponent
 		if ($image && ($hadThumbnail || $this->getExifThumbnail())) {
 			[$tw, $th] = static::parseSize($this->getExifThumbnailSize(), 'metadata_bad_exif_thumbnail_size');
 			$thumbnail = $this->createThumbnail($image, $tw, $th, $this->getExifThumbnailCropFill());
-			$exif->setThumbnail((string) TAssetImagerBase::encodeInFormat($thumbnail, IImageGraphicsLibrary::FormatJpeg, $this->getExifThumbnailJpegQuality()));
+			$exif->setThumbnail(TImageGraphics::encodeJpeg($thumbnail, $this->getExifThumbnailJpegQuality()));
 		}
 	}
 

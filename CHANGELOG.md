@@ -7,12 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 Follows `pradosoft/prado` 4.4 at `master`, and fixes the findings of a full audit.
 
 ### Security
 
-- Requires `belisoful/prado-image` `^0.2.0`, which fixes the
-  [advisories for v0.1.0](https://github.com/belisoful/prado-image/security/advisories).
+- Requires `belisoful/prado-image` `^0.2.1`; prado-image 0.2.0 fixed the
+  [advisories for prado-image v0.1.0](https://github.com/belisoful/prado-image/security/advisories).
 - A source that prado-image recognizes and refuses to read, such as a file past its file or
   part ceiling, is not published when metadata is removed: the write throws
   `metadata_write_failed` (`TAssetImageMetaData::getImageFileError()`). Before, its carriers read
@@ -72,8 +74,8 @@ Follows `pradosoft/prado` 4.4 at `master`, and fixes the findings of a full audi
 
 ### Fixed
 
-- An image ImageMagick decoded is encoded in the format asked for. prado-image 0.2.0 encodes it
-  in the format it was read in (`TAssetImagerBase::encodeInFormat()`).
+- An image ImageMagick decoded is encoded in the format asked for, with prado-image 0.2.1;
+  prado-image 0.2.0 encoded it in the format it was read in.
 - `TPublishingManager::copyDirectoryFile()` writes the file at the destination's name, and
   `copyDirectory()` follows Prado's `copyDirectoryTree()` walk.
 - `TPublishingManager` keeps a linked asset that another process created as a dangling symlink
@@ -304,5 +306,6 @@ package and rebuilt on the current `TAssetManager` and on `belisoful/prado-image
   bootstrap now says how to install the framework's tests when the package does not carry them.
 - Misspelled and outdated namespaces in the documentation (`\Prade\`, `Prado\Web\Asset\`).
 
-[Unreleased]: https://github.com/belisoful/prado-publishing/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/belisoful/prado-publishing/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/belisoful/prado-publishing/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/belisoful/prado-publishing/releases/tag/v0.1.0

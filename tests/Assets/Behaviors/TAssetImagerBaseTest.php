@@ -859,7 +859,7 @@ class TAssetImagerBaseTest extends PublishingTestCase
 		self::assertSame(127, (imagecolorat($back, 3, 0) >> 24) & 0x7F, 'The transparent pixels are still transparent.');
 	}
 
-	public function testEncodeInFormatWritesTheFormatAskedFor(): void
+	public function testEncodeWritesTheFormatAskedFor(): void
 	{
 		if (!TImageGraphics::hasImagick()) {
 			self::markTestSkipped('Imagick is not installed.');
@@ -869,12 +869,12 @@ class TAssetImagerBaseTest extends PublishingTestCase
 		$fromJpeg = TImageGraphics::decode((string) TJPEG::fromImage(static::createImage(20, 10), 90), TImageGraphicsMode::Imagick);
 
 		foreach ([[$fromPng, IImageGraphicsLibrary::FormatJpeg, IMAGETYPE_JPEG], [$fromPng, IImageGraphicsLibrary::FormatWebP, IMAGETYPE_WEBP], [$fromJpeg, IImageGraphicsLibrary::FormatPng, IMAGETYPE_PNG]] as [$image, $format, $type]) {
-			$bytes = TAssetImagerBase::encodeInFormat($image, $format, 80);
+			$bytes = TImageGraphics::encode($image, $format, 80);
 			self::assertIsString($bytes);
 			self::assertSame([20, 10, $type], array_slice(getimagesizefromstring($bytes), 0, 3), "The image is written as $format.");
 		}
 		self::assertSame('JPEG', $fromJpeg->getImageFormat(), 'The image itself is unchanged.');
-		$gd = TAssetImagerBase::encodeInFormat(static::createImage(20, 10), IImageGraphicsLibrary::FormatPng, 80);
+		$gd = TImageGraphics::encode(static::createImage(20, 10), IImageGraphicsLibrary::FormatPng, 80);
 		self::assertSame(IMAGETYPE_PNG, getimagesizefromstring($gd)[2], 'A GD image is encoded as it is.');
 	}
 
