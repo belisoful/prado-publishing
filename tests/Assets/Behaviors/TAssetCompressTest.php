@@ -10,11 +10,13 @@
 
 namespace Prado\Web\Tests\Assets\Behaviors;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Prado\Exceptions\TInvalidDataValueException;
 use Prado\Exceptions\TIOException;
 use Prado\IO\Compression\TBrotliCompressor;
 use Prado\IO\Compression\TBuiltinCompressor;
 use Prado\IO\Compression\TBzip2Compressor;
+use Prado\IO\Compression\TCompression;
 use Prado\IO\Compression\TDeflateCompressor;
 use Prado\IO\Compression\TGzipCompressor;
 use Prado\IO\Compression\TXzCompressor;
@@ -49,6 +51,15 @@ class TAssetCompressTest extends PublishingTestCase
 {
 	/** Compressible sample content. */
 	public const CONTENT = "function app() { return 'Lorem ipsum dolor sit amet'; }\n";
+
+	/**
+	 * The codings of the optional extensions, by method: the PHP extension (also the prefix of
+	 * its functions), the file extension, and the lowest and highest levels.
+	 */
+	public const EXTENSION_CODINGS = [
+		'br' => ['brotli', '.br', 0, 11],
+		'zstd' => ['zstd', '.zst', 1, 22],
+	];
 
 	protected function setUp(): void
 	{
@@ -611,6 +622,129 @@ class TAssetCompressTest extends PublishingTestCase
 		self::assertSame('alpha', gzuncompress(file_get_contents($dir . '/a.txt.deflate')));
 		self::assertSame('beta', zlib_decode(file_get_contents($dir . '/sub/b.txt.deflate')));
 		self::assertFalse(is_file($dir . '/a.txt'));
+	}
+
+	/**
+	 * @return array<string, array{0:string}> the methods of {@see EXTENSION_CODINGS}.
+	 */
+	public static function extensionCodings(): array
+	{
+		return ['br' => ['br'], 'zstd' => ['zstd']];
+	}
+
+	/**
+	 * Skips the test when a PHP extension is not loaded.
+	 * @param string $extension the extension.
+	 */
+	protected static function requireExtension(string $extension): void
+	{
+		if (!extension_loaded($extension)) {
+			self::markTestSkipped("The $extension extension is required.");
+		}
+	}
+
+	#[DataProvider('extensionCodings')]
+	public function testPublishWithAnExtensionCoding(string $method): void
+	{
+		[$extension, $suffix] = self::EXTENSION_CODINGS[$method];
+		static::requireExtension($extension);
+		$uncompress = $extension . '_uncompress';
+		$this->attachClassBehavior($method, ['class' => TAssetCompress::class, 'MatchFiles' => '/\.js$/', 'Method' => $method], TAsset::class);
+		$content = str_repeat(self::CONTENT, 200);
+		$js = $this->writeSource('js/app.js', $content);
+		$empty = $this->writeSource('js/empty.js', '');
+		$css = $this->writeSource('js/site.css', 'body{}');
+		$manager = $this->newManager();
+
+		$url = $manager->publish($js);
+		$emptyUrl = $manager->publish($empty);
+		$cssUrl = $manager->publish($css);
+
+		self::assertStringEndsWith("/app.js$suffix", $url);
+		$data = file_get_contents($this->urlToPath($url));
+		self::assertLessThan(strlen($content) / 10, strlen($data), 'The published file is compressed.');
+		self::assertSame($content, $uncompress($data));
+		self::assertSame($this->urlToPath($url), $manager->getPublishedPath($js));
+		self::assertFalse(is_file(dirname($this->urlToPath($url)) . '/app.js'));
+		self::assertSame([], glob(dirname($this->urlToPath($url)) . '/tmp-*'), 'No temporary file is left.');
+		self::assertSame($content, file_get_contents($js), 'The source is unchanged.');
+		self::assertStringEndsWith("/empty.js$suffix", $emptyUrl);
+		self::assertSame('', $uncompress(file_get_contents($this->urlToPath($emptyUrl))), 'An empty file is a valid compressed file.');
+		self::assertStringEndsWith('/site.css', $cssUrl);
+		self::assertSame('body{}', file_get_contents($this->urlToPath($cssUrl)));
+	}
+
+	#[DataProvider('extensionCodings')]
+	public function testPublishADirectoryWithAnExtensionCoding(string $method): void
+	{
+		[$extension, $suffix] = self::EXTENSION_CODINGS[$method];
+		static::requireExtension($extension);
+		$uncompress = $extension . '_uncompress';
+		$this->attachClassBehavior($method, ['class' => TAssetCompress::class, 'MatchFiles' => '/\.(txt|bin)$/', 'Method' => $method], TAsset::class);
+		$binary = random_bytes(5000);
+		$this->writeSource('bundle/a.txt', 'alpha');
+		$this->writeSource('bundle/sub/b.bin', $binary);
+		$this->writeSource('bundle/c.css', 'body{}');
+
+		$dir = $this->urlToPath($this->newManager()->publish($this->srcDir . '/bundle'));
+
+		self::assertSame('alpha', $uncompress(file_get_contents($dir . "/a.txt$suffix")));
+		self::assertSame($binary, $uncompress(file_get_contents($dir . "/sub/b.bin$suffix")), 'Incompressible bytes survive.');
+		self::assertFalse(is_file($dir . '/a.txt'));
+		self::assertSame('body{}', file_get_contents($dir . '/c.css'));
+	}
+
+	#[DataProvider('extensionCodings')]
+	public function testExtensionCodingLevels(string $method): void
+	{
+		[$extension, $suffix, $lowest, $highest] = self::EXTENSION_CODINGS[$method];
+		static::requireExtension($extension);
+		$uncompress = $extension . '_uncompress';
+		$content = '';
+		for ($i = 0; $i < 300; $i++) {
+			$content .= "function f$i(a, b) { return a * " . ($i * 7919 % 1009) . " + b; }\n";
+		}
+		$sizes = [];
+		foreach ([-1, $lowest, $highest, 100] as $level) {
+			$compress = new TAssetCompress();
+			$compress->setMethod($method);
+			$compress->setCompressionLevel($level);
+			file_put_contents($dst = "$this->assetDir/level$level$suffix", $content);
+
+			$compress->finalize($dst, new TAssetEventParameter());
+
+			self::assertSame($content, $uncompress($data = file_get_contents($dst)), "Level $level decompresses to the content.");
+			$sizes[$level] = strlen($data);
+		}
+		self::assertLessThan($sizes[$lowest], $sizes[$highest], 'The level reaches the codec.');
+		self::assertSame($sizes[$highest], $sizes[100], 'A level past the range is the highest.');
+	}
+
+	#[DataProvider('extensionCodings')]
+	public function testPublishOfAFileInTheExtensionCodingIsUnchanged(string $method): void
+	{
+		[$extension, $suffix] = self::EXTENSION_CODINGS[$method];
+		static::requireExtension($extension);
+		$this->attachClassBehavior($method, ['class' => TAssetCompress::class, 'MatchFiles' => '/\.js/', 'Method' => $method], TAsset::class);
+		$data = TCompression::compress(self::CONTENT, $method);
+		$source = $this->writeSource("app.js$suffix", $data);
+
+		$url = $this->newManager()->publish($source);
+
+		self::assertStringEndsWith("/app.js$suffix", $url, 'The extension is not appended again.');
+		self::assertSame($data, file_get_contents($this->urlToPath($url)), 'The data is not compressed again.');
+	}
+
+	public function testFinalizeLeavesARealZstdFrameAsItIs(): void
+	{
+		static::requireExtension('zstd');
+		$compress = new TAssetCompress();
+		$compress->setMethod('zstd');
+		file_put_contents($dst = $this->assetDir . '/app.js.zst', $data = zstd_compress(self::CONTENT));
+
+		$compress->finalize($dst, new TAssetEventParameter());
+
+		self::assertSame($data, file_get_contents($dst), 'The magic number of a real frame is recognized.');
 	}
 
 	public function testPublishWithAnUnavailableCodingIsUncompressed(): void

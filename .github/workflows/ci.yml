@@ -11,13 +11,19 @@ on:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }}
+    name: PHP ${{ matrix.php }}${{ matrix.codecs && ' with Brotli and Zstandard' }}
     # A pinned image: a new ubuntu-latest changes the ImageMagick build the Imagick tests run on.
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5']
+        # Without the optional codecs, so the tests of a missing extension run; one more job
+        # has them, for the tests that compress with them.
+        codecs: ['']
+        include:
+          - php: '8.5'
+            codecs: ', brotli, zstd'
 
     steps:
       - uses: actions/checkout@v7
@@ -25,8 +31,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: gd, imagick, zlib, dom, iconv, intl, json, ctype, exif
+          extensions: gd, imagick, zlib, dom, iconv, intl, json, ctype, exif${{ matrix.codecs }}
           coverage: xdebug
+        env:
+          # An extension that does not install fails the job, or its tests would only be skipped.
+          fail-fast: true
 
       - name: Install dependencies
         run: composer update --no-interaction --no-progress --prefer-dist
